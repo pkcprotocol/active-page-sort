@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0](https://github.com/pkcprotocol/active-page-sort/compare/v0.0.8...v0.1.0) (2026-11-30)
+
+### ⚠ BREAKING CHANGES
+
+* code that calls `activePageSort` or `validatePageSortSettings`
+directly, such as a UI re-sorting a page, must pass a `log` (a
+@pkcprotocol/pkc-logger `Logger`). Communities are unaffected: pkc-js passes
+its own.
+
+### Features
+
+* require log, follow pkc-js 0.0.167 ([#7](https://github.com/pkcprotocol/active-page-sort/issues/7)) ([3eab50a](https://github.com/pkcprotocol/active-page-sort/commit/3eab50a305dda67ef3a022bf0f455c23c44c4035))
+
 ## [0.0.8](https://github.com/pkcprotocol/active-page-sort/compare/v0.0.7...v0.0.8) (2026-11-13)
 
 ### Features
