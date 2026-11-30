@@ -41,6 +41,7 @@ The built-in `active` reads one number off each post's CommentUpdate (`lastReply
 - pkc-js `>=0.0.114` on the machine running the community (configurable page sorts, `settings.pages`, the page sort types exported from the root, and tombstone replies passed to `score`, pkc-js#407)
 - pkc-js `>=0.0.143` to publish the sort under a key other than `active` (an entry's `sortName`)
 - pkc-js `>=0.0.165` types to compile against this package: since then pkc-js requires a `log` (a `@pkcprotocol/pkc-logger` `Logger`) on the factory and on `validatePageSortSettings`, and so does this package. This is a type requirement: the sort does not use `log` yet, so a community on an older pkc-js still runs it
+- bitsocial-cli `>=0.20.0` to install the package with `bitsocial page-sort install` (the release that ships pkc-js 0.0.165, where `log` became required)
 - Node.js `>=22.19` on the machine running the community (what pkc-js requires since 0.0.132)
 - ESM-only environment
 
@@ -70,14 +71,20 @@ await community.edit({
     settings: {
         ...community.settings,
         pages: {
-            posts: [{ name: "@pkcprotocol/active-page-sort", options: { noBumpKeywords: "sage" }, preloaded: true }],
-            replies: [{ name: "old", preloaded: true }]
+            posts: [
+                {
+                    name: "@pkcprotocol/active-page-sort",
+                    options: { noBumpKeywords: "sage", bumpLimit: "300" },
+                    preloaded: true
+                }
+            ],
+            replies: [{ name: "old", preloaded: true }, { name: "new" }]
         }
     }
 });
 ```
 
-`replies: [{ name: "old", preloaded: true }]` is what an imageboard shows inside a thread (oldest first). Leave `replies` unset to keep pkc-js's five default reply sorts.
+This is the configuration 5chan boards run ([5chan#1254](https://github.com/bitsocialnet/5chan/issues/1254)), and the one every example below repeats. The preloaded `old` reply sort is what an imageboard shows inside a thread (oldest first). `new` is not preloaded, so it adds nothing to the record: it is there because 5chan's board view previews a thread's newest replies and fetches them under that key. Leave `replies` unset to keep pkc-js's five default reply sorts.
 
 ### By file path
 
@@ -91,11 +98,11 @@ await community.edit({
             posts: [
                 {
                     path: "/absolute/path/to/node_modules/@pkcprotocol/active-page-sort/dist/index.js",
-                    options: { noBumpKeywords: "sage" },
+                    options: { noBumpKeywords: "sage", bumpLimit: "300" },
                     preloaded: true
                 }
             ],
-            replies: [{ name: "old", preloaded: true }]
+            replies: [{ name: "old", preloaded: true }, { name: "new" }]
         }
     }
 });
@@ -107,16 +114,53 @@ Without a `name`, a UI can only recognise the sort by its options: an entry with
 
 ### With bitsocial-cli
 
-bitsocial-cli installs challenge packages into the data path and registers them by name; the equivalent `bitsocial page-sort install` command is planned on the same registry. Until it ships, use the `path` form above against the RPC server's filesystem:
+Install the package on the machine running the daemon, then name it in the community's settings (bitsocial-cli `>=0.20.0`):
 
 ```bash
+bitsocial page-sort install @pkcprotocol/active-page-sort
+
 bitsocial community edit yourboard.bso \
-  '--settings.pages.posts[0].path' /absolute/path/to/node_modules/@pkcprotocol/active-page-sort/dist/index.js \
+  '--settings.pages.posts[0].name' @pkcprotocol/active-page-sort \
   '--settings.pages.posts[0].options.noBumpKeywords' sage \
+  '--settings.pages.posts[0].options.bumpLimit' 300 \
   '--settings.pages.posts[0].preloaded' true \
   '--settings.pages.replies[0].name' old \
-  '--settings.pages.replies[0].preloaded' true
+  '--settings.pages.replies[0].preloaded' true \
+  '--settings.pages.replies[1].name' new
 ```
+
+`install` registers the factory under the package name and reloads a running daemon, so there is no restart; with no daemon running it applies at the next start. `community edit` merges its flags into the community's current settings, so unlike `community.edit` in pkc-js there is nothing to pass along. Quote the flags: the `[0]` brackets are glob characters in the shell.
+
+`bitsocial page-sort remove` refuses while a community's `settings.pages` still names the package, because a community naming a missing sort keeps publishing without it. `list`, `remove`, upgrades and troubleshooting are covered in bitsocial-cli's [page sort packages doc](https://github.com/bitsocialnet/bitsocial-cli/blob/master/docs/page-sorts.md).
+
+### With pkc-js over RPC
+
+Install the package on the RPC server (with `bitsocial page-sort install` when the server is a bitsocial-cli daemon, or through the `pageSorts` option of the PKC instance behind it). A client then names the sort like any other, and installs nothing itself:
+
+```ts
+import PKC from "@pkcprotocol/pkc-js";
+
+const pkc = await PKC({ pkcRpcClientsOptions: ["ws://localhost:9138"] }); // no pageSorts option
+
+const community = await pkc.createCommunity({ address: "yourboard.bso" });
+await community.edit({
+    settings: {
+        ...community.settings,
+        pages: {
+            posts: [
+                {
+                    name: "@pkcprotocol/active-page-sort",
+                    options: { noBumpKeywords: "sage", bumpLimit: "300" },
+                    preloaded: true
+                }
+            ],
+            replies: [{ name: "old", preloaded: true }, { name: "new" }]
+        }
+    }
+});
+```
+
+The RPC client knows which names the server has registered, and rejects an edit naming any other with `ERR_RPC_CLIENT_PAGE_SORT_NAME_NOT_AVAILABLE_ON_SERVER` before the round trip. That error means the package is not installed on the server, or the daemon has not loaded it.
 
 ### Choosing the wire key
 
