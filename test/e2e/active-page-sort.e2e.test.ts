@@ -6,6 +6,7 @@ import PKC from "@pkcprotocol/pkc-js";
 import activePageSort from "../../src/active-page-sort.js";
 import { BUMP_LIMIT_OPTION, NO_BUMP_KEYWORDS_OPTION, PACKAGE_NAME, findPublishedActivePageSorts } from "../../src/no-bump.js";
 import type { PageSortReplyEntry } from "../../src/types.js";
+import { log } from "../unit/fixtures.js";
 import { resortLikeAUi, type PageEntry } from "../unit/resort-like-a-ui.js";
 import { startKuboDaemon, type KuboDaemon } from "./kubo-daemon.js";
 
@@ -251,6 +252,7 @@ describe("@pkcprotocol/active-page-sort on a real community", () => {
     const posts = activePosts(remote);
     const published = findPublishedActivePageSorts(remote.pageSorts?.posts).find((sort) => sort.sortName === "active");
     const ordered = resortLikeAUi({
+      log,
       comments: [...posts].reverse().map(toPageEntry),
       factory: activePageSort,
       pageSortSettings: { name: published?.name ?? PACKAGE_NAME, options: published?.publicOptions ?? {} },

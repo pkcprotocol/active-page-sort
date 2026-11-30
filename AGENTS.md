@@ -49,6 +49,10 @@ Conventions specific to this package:
 - The bump limit counts the replies `isCountedReply` keeps, saged or not, ordered by `(timestamp, cid)` with the
   CID compared as a plain string, so the community and a client re-sort agree on a tie at the boundary.
 - The scorer ignores `commentUpdate.lastReplyTimestamp` on purpose. That aggregate counts saged replies.
+- `log` is required on the factory and on `validatePageSortSettings`, exactly as pkc-js types it (pkc-js `>=0.0.165`).
+  Nothing uses it yet. When a log line is added, keep it out of `score`, which runs once per post per generation.
+  Tests take their `log` from `test/unit/fixtures.ts`; `@pkcprotocol/pkc-logger` is a devDependency pinned to the
+  exact version pkc-js pins, and moves with it.
 - `validatePageSortSettings` is sync and rejects only what can never work (empty list, line break, size
   bounds, a `bumpLimit` that is not a positive integer). An unset option is valid and means plain bump order.
 - Test fixtures are typed against pkc-js's own types through `test/unit/fixtures.ts`. Do not cast a

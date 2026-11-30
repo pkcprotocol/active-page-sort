@@ -1,7 +1,11 @@
+import { createLogger } from "@pkcprotocol/pkc-logger";
 import type { PageSortReplyEntry, PageSortScoreArgs, PageSortSettingsEntry } from "../../src/types.js";
 
 // Fixtures typed against pkc-js's own page-entry types, so tsc rejects a field that does not exist on the
 // wire instead of a test quietly passing against a shape the community never produces.
+
+/** The `log` pkc-js requires on every direct call of the factory or `validatePageSortSettings` (pkc-js >=0.0.165). */
+export const log = createLogger({ namespace: "active-page-sort:test" });
 
 export type WireComment = PageSortScoreArgs["comment"];
 export type WireCommentUpdate = PageSortScoreArgs["commentUpdate"];

@@ -40,6 +40,7 @@ The built-in `active` reads one number off each post's CommentUpdate (`lastReply
 
 - pkc-js `>=0.0.114` on the machine running the community (configurable page sorts, `settings.pages`, the page sort types exported from the root, and tombstone replies passed to `score`, pkc-js#407)
 - pkc-js `>=0.0.143` to publish the sort under a key other than `active` (an entry's `sortName`)
+- pkc-js `>=0.0.165` types to compile against this package: since then pkc-js requires a `log` (a `@pkcprotocol/pkc-logger` `Logger`) on the factory and on `validatePageSortSettings`, and so does this package. This is a type requirement: the sort does not use `log` yet, so a community on an older pkc-js still runs it
 - Node.js `>=22.19` on the machine running the community (what pkc-js requires since 0.0.132)
 - ESM-only environment
 
@@ -224,7 +225,10 @@ const saged = isNoBumpReplyForOptions(reply.content, published?.publicOptions); 
 pkc-js exports no sorter: the package's `score` is the whole contract. A UI that wants to re-order threads between community publishes (a user's own reply just landed, say) applies `score` itself. This sort declares `requireReplies`, so it needs each thread's replies: walk a flat reply sort (`newFlat` / `oldFlat`) when the post carries one, otherwise the nested sort's pages recursively, at every depth. Walk all of it: every page of every chain, for every thread you re-sort. `score` receives a plain list and cannot tell a partial walk from a complete one, so a thread whose newest bump is on a page you did not fetch ranks too low, with no error. Hand each post its descendants by `parentCid`, as walked, tombstones included, and pass the published `publicOptions` as `options`. `score` skips what the published `exclude*` options drop, keeping the replies under it, so no filtering is needed on the UI side. Pass the options as published: without the `exclude*` flags nothing is skipped. Reply pages keep removed and deleted replies only while the reply sort's `excludeRemovedComments` and `excludeDeletedComments` are `"false"` (the default). A reply sort with either turned on leaves tombstones out, and a nested one loses the replies under them too, so check `community.pageSorts.replies` and walk a published reply sort that keeps them. If none does, a client cannot reproduce the community's order. The worked example of the walk and the re-sort is `test/node-and-browser/pages/page-sorts-client-test-util.ts` in pkc-js; this package's own copy of the re-sort is `test/unit/resort-like-a-ui.ts`. A re-sorted page is still one slice of one sort: re-sorting it gives that slice in another order, not the whole board.
 
 ```ts
+import { createLogger } from "@pkcprotocol/pkc-logger";
 import activePageSort, { PACKAGE_NAME, findPublishedActivePageSorts } from "@pkcprotocol/active-page-sort";
+
+const log = createLogger({ namespace: "my-ui:active-page-sort" }); // or a child of the logger your app already has
 
 const [published] = findPublishedActivePageSorts(community.pageSorts?.posts);
 if (!published) throw Error("this board does not publish the sort");
@@ -233,7 +237,7 @@ if (!published) throw Error("this board does not publish the sort");
 const cid = community.posts.pageCids[published.sortName];
 const page = community.posts.pages[published.sortName] ?? (cid ? await community.posts.getPage({ cid }) : Object.values(community.posts.pages)[0]);
 if (!page) throw Error("the board has no page to re-sort yet");
-const file = activePageSort({ pageSortSettings: { name: PACKAGE_NAME, options: published.publicOptions } });
+const file = activePageSort({ pageSortSettings: { name: PACKAGE_NAME, options: published.publicOptions }, log });
 const scored = page.comments.map((pageComment, index) => {
     const { replies, ...commentUpdate } = pageComment.raw.commentUpdate; // score never sees the preloaded reply slice
     return { pageComment, index, score: file.score({ comment: pageComment.raw.comment, commentUpdate, options: published.publicOptions, baseTimestamp: Math.round(Date.now() / 1000), replies: descendantsOf(pageComment.cid) }) };
@@ -241,14 +245,16 @@ const scored = page.comments.map((pageComment, index) => {
 scored.sort((a, b) => b.score! - a.score! || a.index - b.index); // then hoist pinned unless publicOptions.pinnedFirst === "false"
 ```
 
+The factory takes a required `log`, as pkc-js types it since 0.0.165. On a community pkc-js passes its own. A UI calling the factory itself brings one: install `@pkcprotocol/pkc-logger` and call `createLogger`, or pass the logger the app already has. pkc-js exports the `Logger` type but nothing that builds one.
+
 Treat `community.pageSorts[].name` as data: look it up in your own registry, never import from it.
 
 ## Exports
 
 | Export | What it is |
 |---|---|
-| `default` / `activePageSort` | The `PageSortFileFactory` pkc-js calls |
-| `SORT_NAME`, `DESCRIPTION`, `optionInputs`, `validatePageSortSettings` | The file's declared surface, for config UIs and tests. `SORT_NAME` (`active`) is the default wire key, not necessarily the one a board publishes under |
+| `default` / `activePageSort` | The `PageSortFileFactory` pkc-js calls, with `{ pageSortSettings, log }` |
+| `SORT_NAME`, `DESCRIPTION`, `optionInputs`, `validatePageSortSettings` | The file's declared surface, for config UIs and tests. `validatePageSortSettings` takes `{ pageSortSettings, log }` (`ValidatePageSortSettingsArgs`). `SORT_NAME` (`active`) is the default wire key, not necessarily the one a board publishes under |
 | `PACKAGE_NAME`, `findPublishedActivePageSorts` | `"@pkcprotocol/active-page-sort"`, and the lookup of this sort in `community.pageSorts.posts` whatever key it is published under. Import-free |
 | `NO_BUMP_KEYWORDS_OPTION`, `BUMP_LIMIT_OPTION` | `"noBumpKeywords"` and `"bumpLimit"`, the option keys. Renaming one is a new contract |
 | `splitKeywords`, `isNoBumpContent`, `parseBumpLimit`, `bumpTimestamp`, `isNoBumpReplyForOptions` | The matching rules, import-free, for browsers |
