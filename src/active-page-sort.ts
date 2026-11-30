@@ -32,11 +32,16 @@ export const optionInputs: NonNullable<PageSortFile["optionInputs"]> = [
 
 const keywordsOf = (pageSortSettings: PageSortSettingsEntry): string[] => splitKeywords(pageSortSettings.options?.[NO_BUMP_KEYWORDS_OPTION]);
 
+/** What pkc-js hands `validatePageSortSettings`: the entry and, since pkc-js 0.0.165, a required `log`. */
+export type ValidatePageSortSettingsArgs = Parameters<NonNullable<PageSortFile["validatePageSortSettings"]>>[0];
+
 /**
+ * `log` is required by the pkc-js contract and not used yet: an invalid entry throws instead.
+ *
  * Sync, runs on every community start and every settings edit. Rejects an entry whose option is set but
  * cannot match anything, which would silently turn the board into plain bump order.
  */
-export const validatePageSortSettings = ({ pageSortSettings }: { pageSortSettings: PageSortSettingsEntry }): void => {
+export const validatePageSortSettings = ({ pageSortSettings }: ValidatePageSortSettingsArgs): void => {
   const rawLimit = pageSortSettings.options?.[BUMP_LIMIT_OPTION];
   if (rawLimit !== undefined && parseBumpLimit(rawLimit) === undefined)
     throw new Error(`${BUMP_LIMIT_OPTION} must be a positive integer, got "${rawLimit.slice(0, 32)}": unset it for no limit`);

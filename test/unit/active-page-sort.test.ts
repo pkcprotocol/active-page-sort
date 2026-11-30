@@ -9,23 +9,23 @@ import activePageSort, {
   validatePageSortSettings
 } from "../../src/active-page-sort.js";
 import { BUMP_LIMIT_OPTION, NO_BUMP_KEYWORDS_OPTION } from "../../src/no-bump.js";
-import { POST_CID, buildComment, buildCommentUpdate, buildReply, buildSettings, nextCid } from "./fixtures.js";
+import { POST_CID, buildComment, buildCommentUpdate, buildReply, buildSettings, log, nextCid } from "./fixtures.js";
 import { resortLikeAUi, type PageEntry } from "./resort-like-a-ui.js";
 
 const SAGE = buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sage" });
 const BASE_TIMESTAMP = 1_700_000_000;
 
 describe("the file pkc-js receives", () => {
-  const file = activePageSort({ pageSortSettings: SAGE });
+  const file = activePageSort({ log, pageSortSettings: SAGE });
 
   it("publishes under the built-in's wire key by default so UIs reading posts.pages.active keep working", () => {
     expect(SORT_NAME).toBe("active");
     expect(file.sortName).toBe("active");
   });
   it("keeps its own default key and its order when the entry sets a sortName: the key is the owner's", () => {
-    const renamed = activePageSort({ pageSortSettings: { ...SAGE, sortName: "bump" } });
+    const renamed = activePageSort({ log, pageSortSettings: { ...SAGE, sortName: "bump" } });
     expect(renamed.sortName).toBe("active");
-    expect(() => validatePageSortSettings({ pageSortSettings: { ...SAGE, sortName: "bump" } })).not.toThrow();
+    expect(() => validatePageSortSettings({ log, pageSortSettings: { ...SAGE, sortName: "bump" } })).not.toThrow();
     const args = { comment: buildComment({ timestamp: 1_000 }), commentUpdate: buildCommentUpdate({ cid: POST_CID }), options: SAGE.options ?? {}, baseTimestamp: BASE_TIMESTAMP, replies: [buildReply({ timestamp: 2_000 }), buildReply({ timestamp: 3_000, content: "sage" })] };
     expect(renamed.score(args)).toBe(file.score(args));
     expect(renamed.score(args)).toBe(2_000);
@@ -46,7 +46,7 @@ describe("the file pkc-js receives", () => {
 
 describe("score", () => {
   const score = (replies: ReturnType<typeof buildReply>[], settings = SAGE) =>
-    activePageSort({ pageSortSettings: settings }).score({
+    activePageSort({ log, pageSortSettings: settings }).score({
       comment: buildComment({ timestamp: 1_000 }),
       commentUpdate: buildCommentUpdate({ cid: POST_CID, replyCount: replies.length }),
       options: settings.options ?? {},
@@ -57,7 +57,7 @@ describe("score", () => {
   it("is the post timestamp without replies, and when pkc-js passes no replies at all", () => {
     expect(score([])).toBe(1_000);
     expect(
-      activePageSort({ pageSortSettings: SAGE }).score({
+      activePageSort({ log, pageSortSettings: SAGE }).score({
         comment: buildComment({ timestamp: 1_000 }),
         commentUpdate: buildCommentUpdate(),
         options: {},
@@ -99,7 +99,7 @@ describe("score", () => {
     expect(score([d2, sibling, d1])).toBe(1_000);
   });
   it("ignores the CommentUpdate's lastReplyTimestamp: the replies decide, not the aggregate", () => {
-    const file = activePageSort({ pageSortSettings: SAGE });
+    const file = activePageSort({ log, pageSortSettings: SAGE });
     expect(
       file.score({
         comment: buildComment({ timestamp: 1_000 }),
@@ -139,32 +139,32 @@ describe("score", () => {
 
 describe("validatePageSortSettings", () => {
   it("accepts an unset option and a normal list", () => {
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings() })).not.toThrow();
-    expect(() => validatePageSortSettings({ pageSortSettings: SAGE })).not.toThrow();
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sage,nobump" }) })).not.toThrow();
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings() })).not.toThrow();
+    expect(() => validatePageSortSettings({ log, pageSortSettings: SAGE })).not.toThrow();
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sage,nobump" }) })).not.toThrow();
   });
   it("rejects an option set to nothing matchable, which would silently be plain bump order", () => {
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "" }) })).toThrow(/no keyword/);
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: " , ," }) })).toThrow(/no keyword/);
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "" }) })).toThrow(/no keyword/);
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: " , ," }) })).toThrow(/no keyword/);
   });
   it("rejects a keyword that can never equal a line", () => {
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sa\nge" }) })).toThrow(/line break/);
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sa\nge" }) })).toThrow(/line break/);
   });
   it("bounds the list", () => {
     const tooMany = Array.from({ length: MAX_KEYWORDS + 1 }, (_, i) => `k${i}`).join(",");
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: tooMany }) })).toThrow(/maximum/);
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: tooMany }) })).toThrow(/maximum/);
     const tooLong = "x".repeat(MAX_KEYWORD_LENGTH + 1);
-    expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: tooLong }) })).toThrow(/maximum/);
+    expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: tooLong }) })).toThrow(/maximum/);
   });
   it("accepts a positive integer bump limit and rejects anything else", () => {
-    for (const ok of ["1", "300", " 300 "]) expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [BUMP_LIMIT_OPTION]: ok }) })).not.toThrow();
+    for (const ok of ["1", "300", " 300 "]) expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [BUMP_LIMIT_OPTION]: ok }) })).not.toThrow();
     for (const bad of ["", "0", "-1", "1.5", "300 replies"])
-      expect(() => validatePageSortSettings({ pageSortSettings: buildSettings({ [BUMP_LIMIT_OPTION]: bad }) }), bad).toThrow(/positive integer/);
+      expect(() => validatePageSortSettings({ log, pageSortSettings: buildSettings({ [BUMP_LIMIT_OPTION]: bad }) }), bad).toThrow(/positive integer/);
   });
   it("lets the reserved options through untouched, pkc-js owns them", () => {
     const settings = buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sage", maxAge: "7d", pinnedFirst: "false" });
-    expect(() => validatePageSortSettings({ pageSortSettings: settings })).not.toThrow();
-    expect(activePageSort({ pageSortSettings: settings }).sortName).toBe("active");
+    expect(() => validatePageSortSettings({ log, pageSortSettings: settings })).not.toThrow();
+    expect(activePageSort({ log, pageSortSettings: settings }).sortName).toBe("active");
   });
 });
 
@@ -196,19 +196,19 @@ describe("a client re-sorting a page reproduces the community's order", () => {
       [pinned, a, b, c],
       [c, b, a, pinned]
     ]) {
-      const ordered = resortLikeAUi({ comments: input, factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies });
+      const ordered = resortLikeAUi({ log, comments: input, factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies });
       expect(ordered.map((entry) => entry.comment.title)).toEqual(expected.map((entry) => entry.comment.title));
     }
   });
   it("treats the sticky as an ordinary thread under pinnedFirst false", () => {
     const settings = buildSettings({ [NO_BUMP_KEYWORDS_OPTION]: "sage", pinnedFirst: "false" });
-    const ordered = resortLikeAUi({ comments: [pinned, a, b, c], factory: activePageSort, pageSortSettings: settings, baseTimestamp: BASE_TIMESTAMP, replies });
+    const ordered = resortLikeAUi({ log, comments: [pinned, a, b, c], factory: activePageSort, pageSortSettings: settings, baseTimestamp: BASE_TIMESTAMP, replies });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["A", "C", "B", "sticky"]);
   });
   it("keeps the page's order for ties", () => {
     const x: PageEntry = { comment: buildComment({ timestamp: 4_000, title: "X" }), commentUpdate: buildCommentUpdate({ cid: nextCid() }) };
     const y: PageEntry = { comment: buildComment({ timestamp: 4_000, title: "Y" }), commentUpdate: buildCommentUpdate({ cid: nextCid() }) };
-    const ordered = resortLikeAUi({ comments: [y, x], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [] });
+    const ordered = resortLikeAUi({ log, comments: [y, x], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [] });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["Y", "X"]);
   });
 });
@@ -228,19 +228,19 @@ describe("a client re-sorting threads with nested replies walks every level", ()
   const e3 = buildReply({ timestamp: 9_000, content: "sage", parentCid: e2.commentUpdate.cid, depth: 3 });
 
   it("ranks each thread by its newest normal descendant, at any depth", () => {
-    const ordered = resortLikeAUi({ comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [d1, d2, d3, e1, e2, e3] });
+    const ordered = resortLikeAUi({ log, comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [d1, d2, d3, e1, e2, e3] });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["D", "F", "E"]);
   });
   it("does not depend on the walk listing parents before children", () => {
-    const ordered = resortLikeAUi({ comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [e3, d3, e2, d2, e1, d1] });
+    const ordered = resortLikeAUi({ log, comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [e3, d3, e2, d2, e1, d1] });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["D", "F", "E"]);
   });
   it("misses the depth-3 bump when the walk stops at direct replies, a wrong order and no error", () => {
-    const ordered = resortLikeAUi({ comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [d1, e1] });
+    const ordered = resortLikeAUi({ log, comments: [e, f, d], factory: activePageSort, pageSortSettings: SAGE, baseTimestamp: BASE_TIMESTAMP, replies: [d1, e1] });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["F", "E", "D"]);
   });
   it("is plain bump order over the same tree when the option is unset, so E's depth-3 sage leads", () => {
-    const ordered = resortLikeAUi({ comments: [d, f, e], factory: activePageSort, pageSortSettings: buildSettings(), baseTimestamp: BASE_TIMESTAMP, replies: [d1, d2, d3, e1, e2, e3] });
+    const ordered = resortLikeAUi({ log, comments: [d, f, e], factory: activePageSort, pageSortSettings: buildSettings(), baseTimestamp: BASE_TIMESTAMP, replies: [d1, d2, d3, e1, e2, e3] });
     expect(ordered.map((entry) => entry.comment.title)).toEqual(["E", "D", "F"]);
   });
 });
@@ -260,7 +260,7 @@ describe("a client re-sorting a raw reply-page walk: tombstones arrive and score
   const g: PageEntry = { comment: buildComment({ timestamp: 1_000, title: "G" }), commentUpdate: buildCommentUpdate({ cid: nextCid(), replyCount: 2 }) };
   const h: PageEntry = { comment: buildComment({ timestamp: 3_000, title: "H" }), commentUpdate: buildCommentUpdate({ cid: nextCid() }) };
   const rank = (replies: ReturnType<typeof buildReply>[], options: Record<string, string> = POST_EXCLUSIONS) =>
-    resortLikeAUi({ comments: [h, g], factory: activePageSort, pageSortSettings: buildSettings(options), baseTimestamp: BASE_TIMESTAMP, replies }).map(
+    resortLikeAUi({ log, comments: [h, g], factory: activePageSort, pageSortSettings: buildSettings(options), baseTimestamp: BASE_TIMESTAMP, replies }).map(
       (entry) => entry.comment.title
     );
   const skipped: [string, Partial<ReturnType<typeof buildReply>["commentUpdate"]>][] = [
@@ -299,7 +299,7 @@ describe("a client re-sorting with a bump limit lands on the community's order",
   const p: PageEntry = { comment: buildComment({ timestamp: 1_000, title: "P" }), commentUpdate: buildCommentUpdate({ cid: nextCid(), replyCount: 3 }) };
   const q: PageEntry = { comment: buildComment({ timestamp: 2_000, title: "Q" }), commentUpdate: buildCommentUpdate({ cid: nextCid() }) };
   const rank = (replies: ReturnType<typeof buildReply>[]) =>
-    resortLikeAUi({ comments: [q, p], factory: activePageSort, pageSortSettings: buildSettings(options), baseTimestamp: BASE_TIMESTAMP, replies }).map((entry) => entry.comment.title);
+    resortLikeAUi({ log, comments: [q, p], factory: activePageSort, pageSortSettings: buildSettings(options), baseTimestamp: BASE_TIMESTAMP, replies }).map((entry) => entry.comment.title);
 
   it("a reply past the limit does not bump P above the newer Q", () => {
     const first = buildReply({ timestamp: 1_100, content: "one", parentCid: p.commentUpdate.cid });

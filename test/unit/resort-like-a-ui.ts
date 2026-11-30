@@ -1,4 +1,4 @@
-import type { PageSortFileFactory, PageSortReplyEntry, PageSortScoreArgs, PageSortSettingsEntry } from "../../src/types.js";
+import type { PageSortFileFactory, PageSortFileFactoryArgs, PageSortReplyEntry, PageSortScoreArgs, PageSortSettingsEntry } from "../../src/types.js";
 
 // The pkc-js "Client side" guidance (docs/protocol/page-sorts.md) as runnable code: pkc-js exports no
 // sorter, a UI applies the package's `score` itself. Used by the tests to check that a page re-sorted this
@@ -15,15 +15,17 @@ export function resortLikeAUi({
   factory,
   pageSortSettings,
   baseTimestamp,
-  replies
+  replies,
+  log
 }: {
   comments: PageEntry[];
   factory: PageSortFileFactory;
   pageSortSettings: PageSortSettingsEntry;
   baseTimestamp: number;
   replies: PageSortReplyEntry[];
+  log: PageSortFileFactoryArgs["log"];
 }): PageEntry[] {
-  const file = factory({ pageSortSettings });
+  const file = factory({ pageSortSettings, log });
   const options = pageSortSettings.options ?? {};
   const childrenOf = new Map<string, PageSortReplyEntry[]>();
   for (const reply of replies) {
