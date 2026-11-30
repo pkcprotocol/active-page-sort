@@ -114,22 +114,34 @@ Without a `name`, a UI can only recognise the sort by its options: an entry with
 
 ### With bitsocial-cli
 
-Install the package on the machine running the daemon, then name it in the community's settings (bitsocial-cli `>=0.20.0`):
+Install the package on the machine running the daemon, then name it in the community's settings (bitsocial-cli `>=0.20.0`). Put the settings in a file, here `pages.json`:
+
+```json
+{
+    "settings": {
+        "pages": {
+            "posts": [
+                {
+                    "name": "@pkcprotocol/active-page-sort",
+                    "options": { "noBumpKeywords": "sage", "bumpLimit": "300" },
+                    "preloaded": true
+                }
+            ],
+            "replies": [{ "name": "old", "preloaded": true }, { "name": "new" }]
+        }
+    }
+}
+```
 
 ```bash
 bitsocial page-sort install @pkcprotocol/active-page-sort
 
-bitsocial community edit yourboard.bso \
-  '--settings.pages.posts[0].name' @pkcprotocol/active-page-sort \
-  '--settings.pages.posts[0].options.noBumpKeywords' sage \
-  '--settings.pages.posts[0].options.bumpLimit' 300 \
-  '--settings.pages.posts[0].preloaded' true \
-  '--settings.pages.replies[0].name' old \
-  '--settings.pages.replies[0].preloaded' true \
-  '--settings.pages.replies[1].name' new
+bitsocial community edit yourboard.bso --jsonFile ./pages.json
 ```
 
-`install` registers the factory under the package name and reloads a running daemon, so there is no restart; with no daemon running it applies at the next start. `community edit` merges its flags into the community's current settings, so unlike `community.edit` in pkc-js there is nothing to pass along. Quote the flags: the `[0]` brackets are glob characters in the shell.
+`install` registers the factory under the package name and reloads a running daemon, so there is no restart; with no daemon running it applies at the next start. `community edit` merges the file into the community's current settings, so unlike `community.edit` in pkc-js there is nothing to pass along; the `posts` and `replies` lists are replaced whole.
+
+Use the file rather than `--settings.pages...` flags for this configuration. Page sort options are strings, and the CLI turns a numeric flag value into a number, so `'--settings.pages.posts[0].options.bumpLimit' 300` is rejected along with the rest of the edit. In the file, `"300"` stays a string.
 
 `bitsocial page-sort remove` refuses while a community's `settings.pages` still names the package, because a community naming a missing sort keeps publishing without it. `list`, `remove`, upgrades and troubleshooting are covered in bitsocial-cli's [page sort packages doc](https://github.com/bitsocialnet/bitsocial-cli/blob/master/docs/page-sorts.md).
 
