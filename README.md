@@ -84,7 +84,7 @@ await community.edit({
 });
 ```
 
-This is the configuration 5chan boards run ([5chan#1254](https://github.com/bitsocialnet/5chan/issues/1254)), and the one every example below repeats. The preloaded `old` reply sort is what an imageboard shows inside a thread (oldest first). `new` is not preloaded, so it adds nothing to the record: it is there because 5chan's board view previews a thread's newest replies and fetches them under that key. Leave `replies` unset to keep pkc-js's five default reply sorts.
+This is the configuration 5chan boards run ([5chan#1254](https://github.com/bitsocialnet/5chan/issues/1254)), and the one every example below repeats. The preloaded `old` reply sort is what an imageboard shows inside a thread (oldest first). `new` is there because 5chan's board view previews a thread's newest replies and fetches them under that key. It is not preloaded, so none of its pages are embedded in the record and a client fetches them on demand; it is still listed in `community.pageSorts.replies` and still generated for every thread. Leave `replies` unset to keep pkc-js's five default reply sorts.
 
 ### By file path
 
