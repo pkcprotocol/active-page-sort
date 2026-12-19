@@ -1,5 +1,7 @@
 # Changelog
 
+## [0.1.1](https://github.com/pkcprotocol/active-page-sort/compare/v0.1.0...v0.1.1) (2026-12-19)
+
 ## [0.1.0](https://github.com/pkcprotocol/active-page-sort/compare/v0.0.8...v0.1.0) (2026-11-30)
 
 ### ⚠ BREAKING CHANGES
