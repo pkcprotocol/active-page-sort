@@ -320,7 +320,7 @@ Treat `community.pageSorts[].name` as data: look it up in your own registry, nev
 
 ## Development
 
-Use Node 22.23.5+ on 22.x, 24.22.3+ on 24.x, or 26.15.1+ on 26.x to run the SDK tests. The published sort does not require the test SDK.
+Use Node 22.23.5+ on 22.x or 24.22.3+ on 24.x to run the SDK tests. The published sort does not require the test SDK.
 
 ```bash
 npm install
